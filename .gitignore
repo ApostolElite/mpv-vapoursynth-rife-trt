@@ -1,0 +1,40 @@
+# Binaries, media, archives, and model/engine artifacts
+*.exe
+*.dll
+*.com
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.ts
+*.7z
+*.zip
+*.whl
+*.onnx
+*.engine
+*.engine.cache
+*.pyc
+*.pdf
+*.png
+
+# Portable Python / VapourSynth / API3 runtimes
+VapourSyth/
+vs-plugins-api3/
+doc/
+
+# Backups and staging bundles
+portable_config — backup/
+portable_config/mpv — копия.config
+rife_modes_bundle/
+mpv-portable.bat.old
+
+# Runtime logs, caches, and generated metadata
+logs/
+logs.sh
+portable_config/cache/
+portable_config/vs/.vsjet/
+portable_config/vs/__pycache__/
+portable_config/vs/mpv_video_params.json
+portable_config/vs/mpv_video_params.json.tmp
+__pycache__/
