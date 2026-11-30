@@ -9,8 +9,8 @@ Portable Windows configuration for real-time frame interpolation in `mpv` using 
   - `F1`: interpolate to **60 FPS** (`interpolation_60.vpy`, profile `VapourSynth`)
   - `F2`: disable interpolation (`VapourSynthDisplay` & `VapourSynth` restore)
   - `F3`: interpolate to **current display refresh rate** (`interpolation_display.vpy`, profile `VapourSynthDisplay`)
-- **Color metadata bridge (`portable_config/scripts/rife_modes.lua`)**: exports active `video-params` (`colormatrix`, `gamma`, `primaries`, `colorlevels`) to `portable_config/vs/mpv_video_params.json` so `interpolation_common.py` converts YUV <-> `RGBH` without guessing or tone-mapping away HDR10/HLG.
-- **Memory-safe fractional interpolation**: uses `vsmlrt.RIFE(..., video_player=True)` for non-integer multipliers (e.g. `23.976 -> 164.992 Hz` or `24 -> 60 Hz`), bounded `core.max_cache_size = 2048`, `core.num_threads <= 8`, and `buffered-frames=8:concurrent-frames=4`.
+- **Color metadata bridge (`portable_config/scripts/rife_modes.lua`)**: exports active `video-params` (`colormatrix`, `gamma`, `primaries`, `colorlevels`) synchronously before applying `VapourSynth` / `VapourSynthDisplay`, clears stale metadata across files, and guards against unsupported Dolby Vision streams instead of guessing colors.
+- **Memory-safe & real-time RIFE (`portable_config/vs/interpolation_common.py`)**: uses `vsmlrt.RIFE(..., video_player=True)` for non-integer multipliers, TensorRT FP16 (`num_streams=2`, `use_cuda_graph=True`), bounded `core.max_cache_size = 2048`, `core.num_threads <= 8`, `buffered-frames=8:concurrent-frames=4`, and adaptive RIFE input caps (`1080p` for `<=65 FPS`, `900p` for `<=125 FPS`, `720p` for `>125 FPS`) so 4K HDR stays smooth while `mpv`'s `gpu-next` (`ewa_lanczossharp`) upscales back to the display.
 
 ## Repository Layout
 
