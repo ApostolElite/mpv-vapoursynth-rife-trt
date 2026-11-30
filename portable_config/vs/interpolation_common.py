@@ -10,10 +10,12 @@ import vapoursynth as vs
 from vapoursynth import core
 import vsmlrt
 
-core.max_cache_size = 4096
+core.num_threads = min(8, os.cpu_count() or 8)
+core.max_cache_size = 2048
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PARAMS_FILE = os.path.join(SCRIPT_DIR, "mpv_video_params.json")
+ENGINE_DIR = os.path.join(SCRIPT_DIR, ".vsjet", "vsscale", "artifact")
 
 MATRIX_MAP = {
     "bt.709": "709",
@@ -147,8 +149,12 @@ def run(video_in, container_fps, display_fps, mode):
         matrix_in_s=matrix,
         transfer_in_s=transfer,
         primaries_in_s=primaries,
+        range_in_s=levels,
         transfer_s=transfer,
         primaries_s=primaries,
+    )
+    clip = core.std.AssumeFPS(
+        clip, fpsnum=source_fps.numerator, fpsden=source_fps.denominator
     )
 
     backend = vsmlrt.Backend.TRT(
@@ -157,16 +163,19 @@ def run(video_in, container_fps, display_fps, mode):
         num_streams=1,
         use_cuda_graph=False,
         static_shape=True,
+        engine_folder=ENGINE_DIR,
     )
 
     if factor >= 2:
-        # The installed API4 wrapper supports Fraction-valued multi, e.g. 24 -> 60 = 5/2.
+        # video_player=True keeps fractional multi (e.g. 24 -> 60 or 24 -> 165 Hz)
+        # lazy via FrameEval instead of pre-allocating millions of frame indices in RAM.
         clip = vsmlrt.RIFE(
             clip,
             multi=factor,
             model=vsmlrt.RIFEModel.v4_25,
             backend=backend,
             _implementation=2,
+            video_player=True,
         )
         clip = core.std.AssumeFPS(
             clip, fpsnum=target_fps.numerator, fpsden=target_fps.denominator
