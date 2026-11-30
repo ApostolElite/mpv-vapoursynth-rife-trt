@@ -35,9 +35,9 @@ echo Starting MPV with VapourSynth R82...
 echo Logs: %LOGS%
 
 if "%~1"=="" (
-    "%MPV%" --idle=yes --force-window=yes --msg-level=all=debug --log-file="%LOGS%\mpv.log" >>"%LOGS%\console.log" 2>&1
+    "%MPV%" --idle=yes --force-window=yes --msg-level=all=debug --log-file="%LOGS%\mpv.log" >"%LOGS%\console.log" 2>&1
 ) else (
-    "%MPV%" --msg-level=all=debug --log-file="%LOGS%\mpv.log" %* >>"%LOGS%\console.log" 2>&1
+    "%MPV%" --msg-level=all=debug --log-file="%LOGS%\mpv.log" %* >"%LOGS%\console.log" 2>&1
 )
 
 echo MPV exit code: %ERRORLEVEL%
