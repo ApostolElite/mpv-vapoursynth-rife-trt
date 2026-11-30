@@ -78,13 +78,6 @@ local function set_mode(mode)
         return
     end
 
-    if tostring(res.colormatrix or ""):lower() == "dolbyvision" then
-        restore_profiles()
-        mp.msg.warn("RIFE: Dolby Vision is not supported")
-        mp.osd_message("RIFE: Dolby Vision is not supported", 3)
-        return
-    end
-
     restore_profiles()
     if mode == "60" then
         mp.commandv("apply-profile", "VapourSynth")

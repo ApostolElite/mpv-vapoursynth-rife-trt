@@ -1,5 +1,6 @@
 # Shared RIFE pipeline for mpv + VapourSynth API4 + vs-mlrt/TensorRT.
-# Supports SDR BT.709, HDR10/PQ and HLG using metadata exported by rife_modes.lua.
+# Supports SDR BT.709, HDR10/PQ, HLG and Dolby Vision (Profile 8)
+# using metadata exported by rife_modes.lua.
 
 import json
 import math
@@ -29,6 +30,9 @@ MATRIX_MAP = {
     "fcc": "fcc",
     "ycgco": "ycgco",
     "ictcp": "ictcp",
+    # Dolby Vision (Profile 8 / HDR10-compatible): mpv's internal DV decoder
+    # outputs BT.2020 NCL pixels; the "dolbyvision" tag is metadata only.
+    "dolbyvision": "2020ncl",
 }
 
 TRANSFER_MAP = {
