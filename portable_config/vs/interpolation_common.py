@@ -117,6 +117,30 @@ def _target_fps(mode, display_fps):
     raise RuntimeError(f"Unknown RIFE target mode: {mode}")
 
 
+def _rife_cap_dimensions(width, height, target_fps):
+    # Keep RIFE within real-time throughput budgets measured on RTX 5070 Ti
+    # (num_streams=2, CUDA Graph, FP16):
+    # - 1080p (~86 fps) for <=65 FPS targets
+    # - 900p  (~120 fps) for <=125 FPS targets
+    # - 720p  (~200 fps) for >125 FPS targets (e.g. 165 Hz)
+    fps_val = float(target_fps)
+    if fps_val <= 65.0:
+        max_w, max_h = 1920, 1080
+    elif fps_val <= 125.0:
+        max_w, max_h = 1600, 900
+    else:
+        max_w, max_h = 1280, 720
+
+    if width <= max_w and height <= max_h:
+        return width, height
+
+    scale = min(max_w / width, max_h / height)
+    # Keep even dimensions required by YUV420P10 output.
+    out_w = max(2, int(round(width * scale / 2)) * 2)
+    out_h = max(2, int(round(height * scale / 2)) * 2)
+    return out_w, out_h
+
+
 def run(video_in, container_fps, display_fps, mode):
     if video_in is None:
         raise RuntimeError("mpv did not provide video_in")
@@ -128,10 +152,23 @@ def run(video_in, container_fps, display_fps, mode):
     data = _read_video_params()
     matrix, transfer, primaries, levels = _resolve_color(data)
 
+    proc_w, proc_h = _rife_cap_dimensions(video_in.width, video_in.height, target_fps)
+
     print(
-        "RIFE mode={0}; source={1}; target={2}; factor={3}; "
-        "matrix={4}; transfer={5}; primaries={6}; range={7}".format(
-            mode, source_fps, target_fps, factor, matrix, transfer, primaries, levels
+        "RIFE mode={0}; source={1}; target={2}; factor={3}; size={4}x{5}->{6}x{7}; "
+        "matrix={8}; transfer={9}; primaries={10}; range={11}".format(
+            mode,
+            source_fps,
+            target_fps,
+            factor,
+            video_in.width,
+            video_in.height,
+            proc_w,
+            proc_h,
+            matrix,
+            transfer,
+            primaries,
+            levels,
         )
     )
 
@@ -143,16 +180,30 @@ def run(video_in, container_fps, display_fps, mode):
 
     # Keep the original transfer curve and primaries on both sides of the YUV/RGB
     # conversion. This is not tone mapping; mpv remains responsible for HDR display mapping.
-    clip = core.resize.Bicubic(
-        video_in,
-        format=vs.RGBH,
-        matrix_in_s=matrix,
-        transfer_in_s=transfer,
-        primaries_in_s=primaries,
-        range_in_s=levels,
-        transfer_s=transfer,
-        primaries_s=primaries,
-    )
+    if proc_w != video_in.width or proc_h != video_in.height:
+        clip = core.resize.Spline36(
+            video_in,
+            width=proc_w,
+            height=proc_h,
+            format=vs.RGBH,
+            matrix_in_s=matrix,
+            transfer_in_s=transfer,
+            primaries_in_s=primaries,
+            range_in_s=levels,
+            transfer_s=transfer,
+            primaries_s=primaries,
+        )
+    else:
+        clip = core.resize.Bicubic(
+            video_in,
+            format=vs.RGBH,
+            matrix_in_s=matrix,
+            transfer_in_s=transfer,
+            primaries_in_s=primaries,
+            range_in_s=levels,
+            transfer_s=transfer,
+            primaries_s=primaries,
+        )
     clip = core.std.AssumeFPS(
         clip, fpsnum=source_fps.numerator, fpsden=source_fps.denominator
     )
@@ -160,8 +211,8 @@ def run(video_in, container_fps, display_fps, mode):
     backend = vsmlrt.Backend.TRT(
         fp16=True,
         output_format=1,
-        num_streams=1,
-        use_cuda_graph=False,
+        num_streams=2,
+        use_cuda_graph=True,
         static_shape=True,
         engine_folder=ENGINE_DIR,
     )
